@@ -140,7 +140,7 @@ private struct ServerStep: View {
   @FocusState private var focused: Bool
 
   var body: some View {
-    StepHead(title: "Sign in", text: "Your Spaces and tabs sync between this phone and ilo on your computer.")
+    StepHead(title: "Sign in", text: "Your Spaces and tabs sync between this phone and woven on your computer.")
     ProblemLine(text: notAnAddress ? "That isn't a server's address." : problem ?? phone.accountProblem)
 
     if ownServer {
@@ -166,7 +166,7 @@ private struct ServerStep: View {
       .mainButton()
       .disabled(working)
 
-    QuietButton(title: ownServer ? "Use ilo's server" : "Use your own server") {
+    QuietButton(title: ownServer ? "Use woven's server" : "Use your own server") {
       notAnAddress = false
       withAnimation(Motion.quick) { ownServer.toggle() }
       focused = ownServer
@@ -210,7 +210,7 @@ private struct WordsStep: View {
 
     StepHead(
       title: "Recovery words",
-      text: "Your Spaces are encrypted. Type the 24 words you saved when you set ilo up, or pair with a device that's signed in.")
+      text: "Your Spaces are encrypted. Type the 24 words you saved when you set woven up, or pair with a device that's signed in.")
     ProblemLine(
       text: problem ?? unknown.map { "“\($0)” isn't one of the words." }
         ?? (phone.pairing == .refused ? "Your other device said no." : phone.accountProblem))
@@ -307,7 +307,7 @@ private struct PairingStep: View {
 
   var body: some View {
     StepHead(
-      title: code.isEmpty ? "Open ilo on your computer" : "Check the code",
+      title: code.isEmpty ? "Open woven on your computer" : "Check the code",
       text: code.isEmpty
         ? "A device that's signed in to your account asks whether to let this phone in."
         : "Your other device shows a code. Say yes there if it's this one.")

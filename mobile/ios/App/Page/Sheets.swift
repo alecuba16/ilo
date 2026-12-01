@@ -217,7 +217,7 @@ struct SettingsSheet: View {
   @Environment(Browser.self) private var browser
   @Environment(\.palette) private var palette
 
-  private static let source = URL(string: "https://github.com/MartinPTielemans/ilo")!
+  private static let source = URL(string: "https://github.com/MartinPTielemans/woven")!
 
   var body: some View {
     @Bindable var settings = browser.settings
@@ -226,7 +226,7 @@ struct SettingsSheet: View {
         AccountRow()
 
         HStack(spacing: Column.gap) {
-          RowLabel(title: "ilo \(version)", detail: "GPL-3.0") {
+          RowLabel(title: "woven \(version)", detail: "GPL-3.0") {
             Image(systemName: "info.circle")
               .settingsIcon()
           }

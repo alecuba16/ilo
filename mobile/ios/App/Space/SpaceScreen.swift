@@ -301,13 +301,13 @@ private struct NoSpaces: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: 6) {
-      Text("ilo")
+      Text("woven")
         .scaled(34, .bold, relativeTo: .largeTitle)
         .padding(.top, 6)
       Spacer()
       Text("No Spaces yet")
         .scaled(20, .semibold, relativeTo: .title3)
-      Text("Make one in ilo on your computer and it shows up here.")
+      Text("Make one in woven on your computer and it shows up here.")
         .scaled(16, relativeTo: .callout)
         .foregroundStyle(palette.soft)
     }

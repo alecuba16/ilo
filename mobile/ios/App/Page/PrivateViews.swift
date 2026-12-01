@@ -16,7 +16,7 @@ struct PrivateWords: View {
           .scaled(PrivateMark.heading, .semibold, relativeTo: .title2)
       }
       .accessibilityAddTraits(.isHeader)
-      Text("ilo keeps no history of it, its cookies go when it closes, and it never reaches your other devices.")
+      Text("woven keeps no history of it, its cookies go when it closes, and it never reaches your other devices.")
         .scaled(16, relativeTo: .callout)
         .foregroundStyle(palette.soft)
         .fixedSize(horizontal: false, vertical: true)

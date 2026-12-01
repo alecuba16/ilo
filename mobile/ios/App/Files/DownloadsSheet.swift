@@ -32,7 +32,7 @@ struct DownloadsSheet: View {
         .padding(.vertical, 8)
 
       HStack(spacing: Column.gap) {
-        RowLabel(title: "Files", detail: "On My iPhone › ilo") {
+        RowLabel(title: "Files", detail: "On My iPhone › woven") {
           Image(systemName: "folder").settingsIcon()
         }
         .accessibilityElement(children: .combine)

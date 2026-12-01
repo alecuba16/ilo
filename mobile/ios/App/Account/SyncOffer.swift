@@ -92,7 +92,7 @@ struct AccountRow: View {
       case .ready:
         Button("Sign out") { asksSignOut = true }
           .buttonStyle(ChipStyle())
-          .confirmationDialog("Sign out of ilo on this phone?", isPresented: $asksSignOut, titleVisibility: .visible) {
+          .confirmationDialog("Sign out of woven on this phone?", isPresented: $asksSignOut, titleVisibility: .visible) {
             Button("Sign Out", role: .destructive) {
               Task { await browser.signOut() }
             }

@@ -207,7 +207,7 @@ extension WebTab {
       loginSave.saved()
     } catch {
       loginSave.putAway()
-      browser.tell("ilo couldn't save this password to your account. It's still offered in this page's menu.")
+      browser.tell("woven couldn't save this password to your account. It's still offered in this page's menu.")
     }
   }
 

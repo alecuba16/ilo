@@ -18,7 +18,7 @@ nonisolated struct PhoneTabs: Codable, Equatable, Sendable {
 
 @Observable
 final class PhoneAccount: IloAccount {
-  nonisolated static let space = SyncedSpace(id: "phone", name: "ilo")
+  nonisolated static let space = SyncedSpace(id: "phone", name: "woven")
 
   @ObservationIgnored private let account: any IloAccount
   @ObservationIgnored private let file: URL

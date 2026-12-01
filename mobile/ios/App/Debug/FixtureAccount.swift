@@ -194,7 +194,7 @@
       ]
       func page(_ address: String) -> URL { URL(string: address)! }
       nodes = [
-        SyncedNode(id: "today:1", kind: .today, space: "work", url: page("https://example.com/"), title: "Pull requests · ilo"),
+        SyncedNode(id: "today:1", kind: .today, space: "work", url: page("https://example.com/"), title: "Pull requests · woven"),
         SyncedNode(id: "today:2", kind: .today, space: "work", url: page("https://en.wikipedia.org/wiki/Tool"), title: "Notes on small tools"),
         SyncedNode(id: "today:3", kind: .today, space: "work", url: page("https://en.wikipedia.org/wiki/Lisbon"), title: "Flights to Lisbon"),
         SyncedNode(id: "pin-1", kind: .pin, space: "work", name: "Design tokens", url: page("https://www.w3.org/TR/css-color-4/")),

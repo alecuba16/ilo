@@ -165,7 +165,7 @@ enum PageScripts {
       addEventListener('input', event => {
         const element = event.composedPath()[0];
         if (!(element instanceof Element) || (element.tagName !== 'INPUT' && element.tagName !== 'TEXTAREA')) return;
-        // Before the untrusted are passed over: a password ilo filled in is a script's input too.
+        // Before the untrusted are passed over: a password woven filled in is a script's input too.
         if (element.type === 'password') { mark(element); return; }
         if (!event.isTrusted) return;
         if (!began.has(element)) began.set(element, element.defaultValue);

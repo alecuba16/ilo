@@ -947,7 +947,7 @@ extension PageFailure {
     self.init(
       title: "This connection isn't private",
       reason:
-        "\(fault.exception.host) couldn't prove it is who it says, so ilo didn't load it. Someone between you and the site could read or change what you see.",
+        "\(fault.exception.host) couldn't prove it is who it says, so woven didn't load it. Someone between you and the site could read or change what you see.",
       certificate: fault)
   }
 
@@ -976,11 +976,11 @@ extension PageFailure {
     case NSURLErrorBadURL, NSURLErrorUnsupportedURL:
       self = .unopened
     case NSURLErrorClientCertificateRejected, NSURLErrorClientCertificateRequired:
-      self.init(title: "The site wants a certificate from you", reason: "ilo has none to give it, so the page can't load here.")
+      self.init(title: "The site wants a certificate from you", reason: "woven has none to give it, so the page can't load here.")
     case _ where Self.isCertificate(error):
       self.init(
         title: "A secure connection couldn't be made",
-        reason: "ilo didn't load the page, since what you send could be read on its way. Try again, or check the address in the bar.")
+        reason: "woven didn't load the page, since what you send could be read on its way. Try again, or check the address in the bar.")
     default:
       self.init(title: "This page didn't load", reason: "Something went wrong on the way. Try again.")
     }

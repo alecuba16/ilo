@@ -52,12 +52,12 @@ struct SyncState: Codable, Sendable {
 }
 
 enum Said {
-  static let setUpFirst = "Set ilo up on a computer first: this account has nothing to read yet."
+  static let setUpFirst = "Set woven up on a computer first: this account has nothing to read yet."
   static let removed = "This phone was signed out of the account."
-  static let unexpected = "The server answered with something ilo doesn't understand."
+  static let unexpected = "The server answered with something woven doesn't understand."
   static let undone = "The account didn't take a change, so it was undone."
   static let passwordNotSaved = "The account didn't take a password, so it isn't saved."
-  static let newer = "A newer ilo made this, and this one can't change it."
+  static let newer = "A newer woven made this, and this one can't change it."
   static let wordsChanged = "The account's recovery words changed. Enter the new ones."
   static let notKept = "The phone couldn't save the account, so it may ask you to sign in again."
   static let notAPage = "Only web pages can be tabs of the account."
@@ -129,7 +129,7 @@ public final class Account: IloAccount {
   public static let defaultServer = URL(string: "https://sync.wovenbrowser.com")!
 
   public init(
-    secrets: any SecretStore, state: any SyncStateStore, deviceName: String = "ilo on iPhone",
+    secrets: any SecretStore, state: any SyncStateStore, deviceName: String = "woven on iPhone",
     settle: Duration = .seconds(1)
   ) {
     self.secrets = secrets
