@@ -56,6 +56,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.ui.input.pointer.PointerInputScope
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -173,8 +175,57 @@ fun Switcher(
                     val reachX = with(LocalDensity.current) { maxWidth.toPx() } * Metrics.Switcher.reach
                     val reachY = with(LocalDensity.current) { maxHeight.toPx() } * Metrics.Switcher.reach
                     val flyTo = with(LocalDensity.current) { maxHeight.toPx() }
-                    // The deeper cards compose first so each nearer one covers the one
-                    // behind it, and their taps reach them.
+                    var turnLock by remember { mutableStateOf(false) }
+                    fun turnRing(right: Boolean) {
+                        if (ring.size <= 1 || turnLock) return
+                        turnLock = true
+                        ring = if (right) listOf(ring.last()) + ring.dropLast(1)
+                        else ring.drop(1) + ring.take(1)
+                    }
+                    // The detector claims vertical drags too, cancelling a strip's tap;
+                    // only horizontal travel turns the ring.
+                    val wheelDrag: suspend PointerInputScope.() -> Unit = {
+                        var axis = 0
+                        var travelX = 0f
+                        val tracker = VelocityTracker()
+                        detectDragGestures(
+                            onDragStart = {
+                                turnLock = false
+                                axis = 0
+                                travelX = 0f
+                                tracker.resetTracking()
+                            },
+                            onDrag = { change, amount ->
+                                change.consume()
+                                tracker.addPosition(change.uptimeMillis, change.position)
+                                if (axis == 0) axis = if (abs(amount.x) >= abs(amount.y)) 1 else 2
+                                if (axis == 1) travelX += amount.x
+                            },
+                            onDragEnd = {
+                                if (axis == 1) {
+                                    val deckW = reachX / Metrics.Switcher.reach
+                                    val required = swipeCommitTravel(
+                                        deckW,
+                                        tracker.calculateVelocity().x,
+                                        reachX * browser.settings.swipeReach,
+                                    )
+                                    if (abs(travelX) >= required) turnRing(travelX > 0f)
+                                }
+                                axis = 0
+                            },
+                            onDragCancel = { axis = 0 },
+                        )
+                    }
+                    // The ground catches wheel swipes where no card stands, but stays
+                    // below the fixed ring order so a card owns every press over it.
+                    Box(
+                        Modifier
+                            .matchParentSize()
+                            .zIndex(-(ordered.size + 1).toFloat())
+                            .pointerInput(ordered) { wheelDrag() },
+                    )
+                    // The deeper cards compose first; zIndex keeps their hit and draw order
+                    // tied to depth without moving a child during a gesture.
                     for (depth in layout.shownBehind downTo 1) {
                         val index = depth
                         StackCardBack(
@@ -183,6 +234,7 @@ fun Switcher(
                             look = look,
                             modifier = Modifier
                                 .align(Alignment.Center)
+                                .zIndex(-depth.toFloat())
                                 .offset(x = (layout.step * depth - layout.fanShift).dp, y = (-layout.stair * depth).dp)
                                 // Tilted a little more the deeper it stands, as if the
                                 // stack curved around a wheel's rim, never past the angle
@@ -190,17 +242,14 @@ fun Switcher(
                                 .graphicsLayer(rotationZ = layout.tilts[depth - 1])
                                 // The same size as the front card, so the stairs line up.
                                 .size(width = cardWidth, height = cardHeight)
-                                // A tap rotates the carousel straight to the card the
-                                // user reached for.
+                                // A swipe turns the ring; a tap steps directly to this card.
+                                .pointerInput(ordered) { wheelDrag() }
                                 .clickable(role = Role.Button) {
                                     ring = ring.drop(index) + ring.take(index)
                                 },
                         )
                     }
                     val cardTab = ordered.firstOrNull() ?: kind.first()
-                    // One physical drag is one turn even across the card swap a turn
-                    // makes, so the lock is the deck's, not the card's.
-                    var turnLock by remember { mutableStateOf(false) }
                     // Keyed by the tab: a throw that shortens the deck must not carry the
                     // card's drag state into the next card that takes its place.
                     key(cardTab.id) {
@@ -218,16 +267,7 @@ fun Switcher(
                             downAction = downAction,
                             onOpen = { onOpen(cardTab) },
                             onGestureStart = { turnLock = false },
-                            // A drag past a share of the screen turns the ring once: left
-                            // sends the front card to the back, right brings the last one
-                            // forward.
-                            onTurn = { right ->
-                                if (ring.size > 1 && !turnLock) {
-                                    turnLock = true
-                                    ring = if (right) listOf(ring.last()) + ring.dropLast(1)
-                                    else ring.drop(1) + ring.take(1)
-                                }
-                            },
+                            onTurn = { right -> turnRing(right) },
                         )
                     }
                 }
@@ -621,7 +661,8 @@ private fun SwitcherCard(
     val hint = stringResource(R.string.card_drag_hint, actionWord[upAction].orEmpty(), actionWord[downAction].orEmpty())
     val closeWord = stringResource(R.string.close)
     val archivedWord = stringResource(R.string.archived)
-    Box(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp)) {
+    // The front card's depth is zero, above every strip and the ground.
+    Box(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp).zIndex(0f)) {
         Box(
             Modifier
                 .align(Alignment.Center)

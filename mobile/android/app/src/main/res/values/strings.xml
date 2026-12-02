@@ -283,4 +283,13 @@
         <item quantity="one">%1$d saved sign-in</item>
         <item quantity="other">%1$d saved sign-ins</item>
     </plurals>
+    <string name="tab_stack">Tab stack, %1$d open</string>
+    <string name="voice_search">Voice search</string>
+    <string name="voice_no_match">No speech heard</string>
+    <string name="force_dark">Force dark</string>
+    <string name="privacy">Privacy</string>
+    <string name="storage">Storage</string>
+    <string name="export_data">Export data</string>
+    <string name="export_done">Exported woven-tabs.txt to Downloads</string>
+    <string name="export_failed">Export failed</string>
 </resources>

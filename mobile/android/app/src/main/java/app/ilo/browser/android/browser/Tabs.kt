@@ -9,6 +9,10 @@ import kotlinx.serialization.json.Json
 import java.io.File
 import java.util.ArrayDeque
 
+/** Whether a tab has been quiet long enough to archive itself, as Arc's ~two weeks. */
+fun shouldAutoArchive(now: Long, lastAccessAt: Long, days: Int = 14): Boolean =
+    lastAccessAt <= now - days * 24L * 60 * 60 * 1000
+
 /** A tab: what the UI needs to show it. The WebView's saved state rides along when a tab is frozen. */
 data class Tab(
     val id: String,
@@ -26,6 +30,8 @@ data class Tab(
     /** The page's own dark, one tab at a time, as the owner asked: a new tab follows the app's
      * general dark setting, and the tools menu turns it for the tab alone. */
     val contentDark: Boolean? = null,
+    /** When the tab was last selected, in unix milliseconds, as Arc's auto-archive reads. */
+    val lastAccessAt: Long = System.currentTimeMillis(),
     /** The color the page's own theme-color meta named, as Chrome's bar takes, or null when it
      * named none and the bar keeps the Space's tint. */
     val pageColor: Long? = null,
@@ -57,6 +63,8 @@ private data class TabRecord(
     val contentDark: Boolean? = null,
     /** The page's theme-color, kept so the bar holds it through a relaunch. */
     val pageColor: Long? = null,
+    /** Default now, so a record from before the field exists reads as fresh. */
+    val lastAccessAt: Long = System.currentTimeMillis(),
 )
 
 @Serializable
@@ -162,6 +170,8 @@ class BrowserState(private val filesDir: File) {
 
     fun select(id: String) {
         val tab = tabs.value.firstOrNull { it.id == id } ?: return
+        // Selecting is the access the auto-archive counts, so the tab the user came back to stays.
+        update(tab.copy(lastAccessAt = System.currentTimeMillis()))
         currentSpace.value = tab.space
         selectedId.value = id
         lastShownId.value = id
@@ -236,7 +246,7 @@ class BrowserState(private val filesDir: File) {
             spaces = spaces.value.map { SpaceRecord(it.id, it.name, it.color) },
             currentSpace = currentSpace.value,
             selected = selectedId.value,
-            tabs = tabs.value.filterNot { it.isPrivate }.map { TabRecord(it.id, it.url, it.title, it.space, it.faviconColor, it.wantsDesktop, it.pageZoom, it.originalUrl, it.contentDark, it.pageColor) },
+            tabs = tabs.value.filterNot { it.isPrivate }.map { TabRecord(it.id, it.url, it.title, it.space, it.faviconColor, it.wantsDesktop, it.pageZoom, it.originalUrl, it.contentDark, it.pageColor, it.lastAccessAt) },
         )
         // A private tab is never written anywhere, so it isn't in the session.
         // A failed write is surfaced rather than swallowed: a session that stops persisting
@@ -255,7 +265,7 @@ class BrowserState(private val filesDir: File) {
         spaces.value = session.spaces.map { Space(it.id, it.name, it.color) }
             .ifEmpty { defaultSpaces() }
         currentSpace.value = if (spaces.value.any { it.id == session.currentSpace }) session.currentSpace else spaces.value.first().id
-        tabs.value = session.tabs.map { Tab(it.id, it.url, it.title, faviconColor = it.faviconColor, space = it.space, wantsDesktop = it.wantsDesktop, pageZoom = it.pageZoom, originalUrl = it.originalUrl, contentDark = it.contentDark, pageColor = it.pageColor) }
+        tabs.value = session.tabs.map { Tab(it.id, it.url, it.title, faviconColor = it.faviconColor, space = it.space, wantsDesktop = it.wantsDesktop, pageZoom = it.pageZoom, originalUrl = it.originalUrl, contentDark = it.contentDark, pageColor = it.pageColor, lastAccessAt = it.lastAccessAt) }
         selectedId.value = tabs.value.firstOrNull { it.id == session.selected }?.id ?: tabs.value.lastOrNull()?.id
         tabs.value.forEach { lru.addLast(it.id) }
     }

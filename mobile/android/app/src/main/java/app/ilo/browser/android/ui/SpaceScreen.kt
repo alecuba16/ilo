@@ -57,6 +57,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -68,6 +69,7 @@ import androidx.compose.ui.unit.sp
 import app.ilo.browser.android.R
 import app.ilo.browser.android.browser.Browser
 import app.ilo.browser.android.browser.Tab
+import app.ilo.browser.android.browser.VoiceSearch
 
 /**
  * The Space: its open pages in a grid that grows up from the dock, and in the dock its tiles
@@ -75,7 +77,14 @@ import app.ilo.browser.android.browser.Tab
  * private tab is among them only while the mode is on, its card ink on the Space's own ground.
  */
 @Composable
-fun SpaceScreen(browser: Browser, onSettings: () -> Unit, onOpenSwitcher: () -> Unit = {}) {
+fun SpaceScreen(
+    browser: Browser,
+    onSettings: () -> Unit,
+    onOpenSwitcher: () -> Unit = {},
+    onVoice: (() -> Unit)? = null,
+    voiceWords: String? = null,
+    onVoiceSpent: () -> Unit = {},
+) {
     val base = LocalLook.current
     val tabs by browser.state.tabs.collectAsState()
     val spaces by browser.state.spaces.collectAsState()
@@ -84,6 +93,15 @@ fun SpaceScreen(browser: Browser, onSettings: () -> Unit, onOpenSwitcher: () -> 
     val lastShownId by browser.state.lastShownId.collectAsState()
     val privateMode by browser.state.privateMode.collectAsState()
     var query by remember { mutableStateOf("") }
+    // The recognizer's words arrive after the ask, so the field takes them here, once, as a
+    // change from outside like the cross's clear; the handoff clears the word so the same
+    // words from a second ask still land as a new change.
+    LaunchedEffect(voiceWords) {
+        if (voiceWords != null) {
+            query = voiceWords
+            onVoiceSpent()
+        }
+    }
     val pager = rememberPagerState(pageCount = { spaces.count() })
     // The pager's page turns the Space: a swipe that settles changes it, and so does the dots'
     // Space changing under the pager (the sync lane can).
@@ -107,6 +125,9 @@ fun SpaceScreen(browser: Browser, onSettings: () -> Unit, onOpenSwitcher: () -> 
     val searchFocus = remember { androidx.compose.ui.focus.FocusRequester() }
     // The count of the Space's own kind, so a Space emptied again runs the start page once more.
     val kindCount = browser.state.tabsIn(currentSpace).count { it.isPrivate == privateMode }
+    // Arc's keyboard-first home: a "search" start page with nothing open stands as the field
+    // alone, its bar at the foot, the dock and grid staying with the spaces that have tabs.
+    val emptyHome = kindCount == 0 && browser.settings.startPage == "search"
     // The new page panel over the Space while it stands as the start page.
     var panelOpen by remember { mutableStateOf(false) }
     // The panel's own dots menu and the lists it opens, as the page's bar has behind it.
@@ -191,7 +212,46 @@ fun SpaceScreen(browser: Browser, onSettings: () -> Unit, onOpenSwitcher: () -> 
         // pager per Space.
         // The grid runs out under the status bar, into the ground's own colour, as iOS's does.
         Box(Modifier.weight(1f).fillMaxWidth()) {
-            if (!typing) {
+            if (emptyHome) {
+                // Arc's empty home holds one thing: the field, centered while empty and pinned
+                // above its matches while typing, so the words stay in view and editable.
+                SearchField(
+                    look = look,
+                    query = query,
+                    onQueryChange = { query = it },
+                    focus = searchFocus,
+                    onMic = onVoice,
+                    onSubmit = {
+                        val url = browser.resolve(query)
+                        if (url != null) {
+                            browser.openInNewTab(url)
+                            query = ""
+                        }
+                    },
+                    modifier = Modifier
+                        .align(if (typing) Alignment.TopCenter else Alignment.Center)
+                        .fillMaxWidth()
+                        .padding(horizontal = Metrics.Column.side)
+                        .statusBarsPadding()
+                        .zIndex(1f),
+                )
+                if (typing) {
+                    SearchMatches(
+                        browser = browser,
+                        look = look,
+                        query = query,
+                        onGo = { url ->
+                            browser.openInNewTab(url)
+                            query = ""
+                        },
+                        onPickTab = { tab ->
+                            browser.state.select(tab.id)
+                            query = ""
+                        },
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+            } else if (!typing) {
                 HorizontalPager(
                     state = pager,
                     modifier = Modifier.fillMaxSize(),
@@ -293,6 +353,27 @@ fun SpaceScreen(browser: Browser, onSettings: () -> Unit, onOpenSwitcher: () -> 
         }
 
         // The dock: the Space dots over it, then one glass with plain fills on it, the tiles over the field.
+        // The empty home stands on Arc's own bar instead, the dock keeping its place elsewhere.
+        if (emptyHome) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = Metrics.Dock.margin)
+                    .navigationBarsPadding()
+                    .padding(bottom = Metrics.Dock.margin)
+            ) {
+                SpaceDots(spaces = spaces, currentSpace = currentSpace, look = look)
+                BottomBar(
+                    // The same count the switcher's deck will show, its own kind across every
+                    // Space, so the badge never promises cards the deck does not hold.
+                    tabCount = tabs.count { it.isPrivate == privateMode },
+                    look = look,
+                    onOpenSwitcher = onOpenSwitcher,
+                    onSettings = onSettings,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        } else {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -301,25 +382,7 @@ fun SpaceScreen(browser: Browser, onSettings: () -> Unit, onOpenSwitcher: () -> 
                 .padding(bottom = Metrics.Dock.margin)
         ) {
             // The dots: one per Space, the current one the accent, present only when there's a choice.
-            if (spaces.count() > 1) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 16.dp, bottom = 10.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-                ) {
-                    spaces.forEach { space ->
-                        Box(
-                            Modifier
-                                .size(6.dp)
-                                .background(
-                                    if (space.id == currentSpace) look.accent else look.faint,
-                                    CircleShape,
-                                )
-                        )
-                    }
-                }
-            }
+            SpaceDots(spaces = spaces, currentSpace = currentSpace, look = look)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -358,9 +421,34 @@ fun SpaceScreen(browser: Browser, onSettings: () -> Unit, onOpenSwitcher: () -> 
                 },
             )
         }
+        }
     }
 
     BackHandler(enabled = typing) { query = "" }
+}
+
+/** The dots: one per Space, the current one the accent, present only when there's a choice. */
+@Composable
+private fun SpaceDots(spaces: List<app.ilo.browser.android.browser.Space>, currentSpace: String, look: Look) {
+    if (spaces.count() > 1) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 16.dp, bottom = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+        ) {
+            spaces.forEach { space ->
+                Box(
+                    Modifier
+                        .size(6.dp)
+                        .background(
+                            if (space.id == currentSpace) look.accent else look.faint,
+                            CircleShape,
+                        )
+                )
+            }
+        }
+    }
 }
 
 /** The Space's name, a heading on its pages that scrolls with them. Ports the iOS SpaceTitle. */
@@ -543,7 +631,8 @@ fun DockTile(
     }
 }
 
-/** The field at the dock's foot: a pill with a magnifier and a hint. */
+/** The field at the dock's foot: a pill with a magnifier and a hint, a mic in its trailing
+ * slot where the surface asks for one, as Arc's search box carries its own. */
 @Composable
 private fun SearchField(
     look: Look,
@@ -551,10 +640,12 @@ private fun SearchField(
     onQueryChange: (String) -> Unit,
     onSubmit: () -> Unit,
     focus: androidx.compose.ui.focus.FocusRequester? = null,
+    onMic: (() -> Unit)? = null,
+    modifier: Modifier = Modifier,
 ) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .height(Metrics.Dock.field)
             .background(look.plate, RoundedCornerShape(Metrics.Dock.field / 2))
@@ -570,6 +661,18 @@ private fun SearchField(
             focus = focus,
             modifier = Modifier.weight(1f).padding(start = 10.dp),
         )
+        if (onMic != null) {
+            val micDesc = stringResource(R.string.voice_search)
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .clickable(role = Role.Button, onClick = onMic)
+                    .semantics { contentDescription = micDesc },
+                contentAlignment = Alignment.Center,
+            ) {
+                Canvas(Modifier.size(22.dp)) { drawMicGlyph(look.glassSoft, size.width, size.height) }
+            }
+        }
     }
 }
 

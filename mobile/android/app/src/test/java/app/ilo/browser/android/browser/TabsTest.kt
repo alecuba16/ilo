@@ -65,7 +65,11 @@ class TabsTest {
         val second = state.newTab("https://example.org")
         state.select(first.id)
         assertEquals(first.id, state.selectedId.value)
-        assertEquals(listOf(first, second), state.tabs.value)
+        // The switch touches only the selection and the selected tab's access stamp, as the
+        // auto-archive counts a switch as the tab's use.
+        val switched = state.tabs.value.first { it.id == first.id }
+        assertEquals(first.copy(lastAccessAt = switched.lastAccessAt), switched)
+        assertEquals(second, state.tabs.value.first { it.id == second.id })
     }
 
     @Test

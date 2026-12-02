@@ -413,6 +413,7 @@ private fun SiteSettingsList(browser: Browser, tab: Tab?, look: Look) {
     // read once, read again whenever an answer changes.
     val answers by browser.sitePermissions.answersFlow.collectAsState()
     val history by browser.stores.historyFlow.collectAsState()
+    val forcedHosts by browser.settings.forceDarkFlow.collectAsState()
     val fault = browser.state.tabFaults.value[tab.id]
     var faultOpen by remember(fault) { mutableStateOf(false) }
     LazyColumn(
@@ -449,6 +450,25 @@ private fun SiteSettingsList(browser: Browser, tab: Tab?, look: Look) {
                     },
                     side = if (off.any { it == site }) stringResource(R.string.off_in_settings)
                     else stringResource(R.string.blocked_count, browser.state.blockedCount.value),
+                )
+            }
+        }
+        if (url != null && url.startsWith("http") && host.isNotEmpty()) {
+            item(key = "force-dark") {
+                // Arc's per-site forced dark: the host's own choice persists, and the tab takes
+                // it now through the same plumbing the tools menu's row uses. The sheet's own
+                // host key keeps the stores' spelling, lowered and www-dropped, for every row.
+                val site = host
+                val forced = forcedHosts.contains(site)
+                ListRow(
+                    title = stringResource(R.string.force_dark),
+                    under = site,
+                    look = look,
+                    onOpen = {
+                        browser.settings.setForceDark(site, !forced)
+                        browser.engine.setContentDark(tab, !forced)
+                    },
+                    side = stringResource(if (forced) R.string.on else R.string.off),
                 )
             }
         }

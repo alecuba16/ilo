@@ -4,6 +4,7 @@ import android.os.Bundle
 import android.content.res.Configuration
 import android.view.View
 import android.view.ViewGroup
+import android.widget.Toast
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.activity.ComponentActivity
@@ -20,6 +21,7 @@ import androidx.core.view.WindowCompat
 import app.ilo.browser.android.browser.Browser
 import app.ilo.browser.android.browser.FullscreenHost
 import app.ilo.browser.android.browser.SyncLane
+import app.ilo.browser.android.browser.VoiceSearch
 import app.ilo.browser.android.browser.host
 import app.ilo.browser.android.blocking.EasyListBlocker
 import app.ilo.browser.android.sync.FileSecretStore
@@ -60,6 +62,31 @@ class IloActivity : ComponentActivity(), FullscreenHost {
             pendingFill = null
         }
 
+    /** The words the phone's recognizer hands back for the mic, or null when it heard nothing,
+     * held as a flow so the field takes them whenever its reader runs. */
+    private val voiceWords = androidx.compose.runtime.mutableStateOf<String?>(null)
+    private val voiceAsk =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { answer ->
+            val words = VoiceSearch.wordsOf(answer)
+            if (words != null) {
+                voiceWords.value = words
+            } else if (answer.resultCode == RESULT_OK) {
+                // A finished ask with nothing heard is the recognizer's no-match, worth a word;
+                // a cancelled one needs none.
+                Toast.makeText(this, getString(app.ilo.browser.android.R.string.voice_no_match), Toast.LENGTH_SHORT).show()
+            }
+        }
+
+    /** The field's mic: asks the recognizer, and says what it heard through the voice flow. */
+    private fun askVoice() {
+        try {
+            voiceAsk.launch(VoiceSearch.intent())
+        } catch (_: android.content.ActivityNotFoundException) {
+            // A phone without a recognizer still owes the tap an answer, not a silent nothing.
+            Toast.makeText(this, getString(app.ilo.browser.android.R.string.voice_no_match), Toast.LENGTH_SHORT).show()
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         account = SyncedAccount(FileSecretStore(filesDir), FileStateStore(filesDir))
@@ -92,6 +119,9 @@ class IloActivity : ComponentActivity(), FullscreenHost {
                     Configuration.UI_MODE_NIGHT_YES
             )
         }
+        // A host the user forced dark keeps its pages dark in any tab, whatever the general
+        // setting says, so the per-site choice follows the page into new tabs and relaunches.
+        browser.engine.forcedDarkHosts = { browser.settings.forceDarkHosts() }
         browser.engine.fullscreenHost = this
         handleViewIntent(intent)
         setContent {
@@ -154,6 +184,9 @@ class IloActivity : ComponentActivity(), FullscreenHost {
                                 browser = browser,
                                 onSettings = { inSettings = true },
                                 onOpenSwitcher = { switcherOpen = true },
+                                onVoice = { askVoice() },
+                                voiceWords = voiceWords.value,
+                                onVoiceSpent = { voiceWords.value = null },
                             )
                         }
                         // The switcher over both: its throws can take the last tab, and it
@@ -243,6 +276,8 @@ class IloActivity : ComponentActivity(), FullscreenHost {
         account.setActive(true)
         // The pages the stop paused go on again, where they stood.
         browser.engine.resumeScripts()
+        // Arc's housekeeping: tabs quiet for two weeks leave for the archive as the app comes back.
+        browser.autoArchiveInactive()
     }
 
     override fun onStop() {

@@ -151,8 +151,8 @@ private fun SubTitle(text: String, look: Look) {
     )
 }
 
-/** The root list: a row per submenu, each carrying what it stands at, with the account's
- * Sync row among them where the desktop holds its Sync & Import. */
+/** The root list, grouped as Arc's Settings: each section a heading, each row carrying
+ * what its submenu stands at, everything to press still reachable. */
 @Composable
 private fun Root(
     browser: Browser,
@@ -161,21 +161,40 @@ private fun Root(
     inAccount: () -> Unit,
     open: (Page) -> Unit,
 ) {
-    val dark = listOf(
-        "system" to stringResource(R.string.dark_mode_system),
-        "light" to stringResource(R.string.dark_mode_light),
-        "dark" to stringResource(R.string.dark_mode_dark),
-    ).firstOrNull { it.first == browser.settings.darkMode }?.second
-        ?: stringResource(R.string.dark_mode_system)
-    PushRow(stringResource(R.string.appearance), dark, look) { open(Page.Appearance) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    SectionHead(stringResource(R.string.search), look)
+    PushRow(stringResource(R.string.search_engine), browser.settings.searchEngine.name, look) {
+        open(Page.Search)
+    }
+    PushRow(
+        stringResource(R.string.translation),
+        translationStateName(browser.settings.translationLanguage)
+            ?: stringResource(R.string.translate_phone_language),
+        look,
+    ) { open(Page.Translation) }
 
+    SectionHead(stringResource(R.string.privacy), look)
     val blockingOn by browser.blocking.isOnFlow.collectAsState()
     PushRow(
         stringResource(R.string.ad_blocking),
         stringResource(if (blockingOn) R.string.on else R.string.off),
         look,
     ) { open(Page.AdBlocking) }
-
+    PushRow(stringResource(R.string.start_page), startPageName(browser.settings.startPage), look) {
+        open(Page.StartPage)
+    }
+    PushRow(stringResource(R.string.gestures), null, look) { open(Page.Gestures) }
+    var openInApps by remember { mutableStateOf(browser.settings.openInApps) }
+    SwitchRow(stringResource(R.string.open_links_in_apps), openInApps, look) {
+        openInApps = it
+        browser.settings.openInApps = it
+    }
+    val answered by browser.sitePermissions.answersFlow.collectAsState()
+    PushRow(
+        stringResource(R.string.site_settings_global),
+        if (answered.isEmpty()) null else answered.keys.size.toString(),
+        look,
+    ) { open(Page.SiteSettings) }
     if (account != null) {
         val accountState by account.state.collectAsState()
         PushRow(
@@ -192,46 +211,76 @@ private fun Root(
         ) { inAccount() }
     }
 
-    PushRow(stringResource(R.string.search_engine), browser.settings.searchEngine.name, look) {
-        open(Page.Search)
-    }
-
-    PushRow(
-        stringResource(R.string.translation),
-        translationStateName(browser.settings.translationLanguage)
-            ?: stringResource(R.string.translate_phone_language),
-        look,
-    ) { open(Page.Translation) }
-
-    val startPage = listOf(
-        "panel" to stringResource(R.string.start_panel),
-        "last" to stringResource(R.string.start_last),
-        "search" to stringResource(R.string.start_search),
-        "page" to stringResource(R.string.start_page_url),
-    ).firstOrNull { it.first == browser.settings.startPage }?.second
-        ?: stringResource(R.string.start_panel)
-    PushRow(stringResource(R.string.start_page), startPage, look) { open(Page.StartPage) }
-
-    PushRow(stringResource(R.string.gestures), null, look) { open(Page.Gestures) }
-
-    var openInApps by remember { mutableStateOf(browser.settings.openInApps) }
-    SwitchRow(stringResource(R.string.open_links_in_apps), openInApps, look) {
-        openInApps = it
-        browser.settings.openInApps = it
-    }
-
-    val answered by browser.sitePermissions.answersFlow.collectAsState()
-    PushRow(
-        stringResource(R.string.site_settings_global),
-        if (answered.isEmpty()) null else answered.keys.size.toString(),
-        look,
-    ) { open(Page.SiteSettings) }
-
+    SectionHead(stringResource(R.string.storage), look)
+    PushRow(stringResource(R.string.export_data), null, look) { exportTabs(context, browser) }
     PushRow(stringResource(R.string.undo), "${browser.settings.undoSeconds}s", look) {
         open(Page.Undo)
     }
 
+    SectionHead(stringResource(R.string.appearance), look)
+    val dark = listOf(
+        "system" to stringResource(R.string.dark_mode_system),
+        "light" to stringResource(R.string.dark_mode_light),
+        "dark" to stringResource(R.string.dark_mode_dark),
+    ).firstOrNull { it.first == browser.settings.darkMode }?.second
+        ?: stringResource(R.string.dark_mode_system)
+    PushRow(stringResource(R.string.appearance), dark, look) { open(Page.Appearance) }
+
+    SectionHead(stringResource(R.string.about), look)
     PushRow(stringResource(R.string.about), null, look) { open(Page.About) }
+}
+
+/** Arc's minimal sections stand apart by a heading alone, as its own Settings groups them. */
+@Composable
+private fun SectionHead(words: String, look: Look) {
+    Text(
+        words,
+        color = look.soft,
+        fontSize = Type.small,
+        fontWeight = FontWeight.SemiBold,
+        modifier = Modifier.padding(horizontal = Metrics.Column.inset, vertical = 4.dp),
+    )
+}
+
+/** The root start-page row's own name, so the row says what a submenu choice wrote. */
+@Composable
+private fun startPageName(startPage: String): String {
+    val names = listOf(
+        "panel" to stringResource(R.string.start_panel),
+        "last" to stringResource(R.string.start_last),
+        "search" to stringResource(R.string.start_search),
+        "page" to stringResource(R.string.start_page_url),
+    )
+    return names.firstOrNull { it.first == startPage }?.second ?: stringResource(R.string.start_panel)
+}
+
+/** Writes the open tabs as a plain list to Downloads, as Arc's Export data row does, then
+ * says it landed; no tabs is still a file, so the export's word stays honest. */
+private fun exportTabs(context: android.content.Context, browser: Browser) {
+    val lines = browser.state.tabs.value
+        .filter { !it.isPrivate }
+        .joinToString("\n") { "${it.title.ifEmpty { it.url ?: "" }}\n${it.url ?: ""}" }
+    try {
+        // MediaStore hands the file to the system's own Downloads store, which DownloadManager's
+        // separate process can read; a private cacheDir file behind a file:// URI cannot cross.
+        val resolver = context.contentResolver
+        val values = android.content.ContentValues().apply {
+            put(android.provider.MediaStore.Downloads.DISPLAY_NAME, "woven-tabs.txt")
+            put(android.provider.MediaStore.Downloads.MIME_TYPE, "text/plain")
+            put(android.provider.MediaStore.Downloads.RELATIVE_PATH, android.os.Environment.DIRECTORY_DOWNLOADS)
+            put(android.provider.MediaStore.Downloads.IS_PENDING, 1)
+        }
+        val uri = resolver.insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+            ?: throw java.io.IOException("the Downloads store took no row")
+        resolver.openOutputStream(uri)?.use { it.write(if (lines.isEmpty()) "".toByteArray() else lines.toByteArray()) }
+            ?: throw java.io.IOException("the Downloads store opened no stream")
+        values.clear()
+        values.put(android.provider.MediaStore.Downloads.IS_PENDING, 0)
+        resolver.update(uri, values, null, null)
+        android.widget.Toast.makeText(context, context.getString(R.string.export_done), android.widget.Toast.LENGTH_SHORT).show()
+    } catch (e: Exception) {
+        android.widget.Toast.makeText(context, context.getString(R.string.export_failed), android.widget.Toast.LENGTH_SHORT).show()
+    }
 }
 
 /** The app's own look: dark mode, then what the pages themselves do while it is dark. */

@@ -89,6 +89,9 @@ class PageEngine(
     /** What a page's own dark is when its tab hasn't picked one: the app's general setting,
      * supplied by the host, which knows the system's dark. */
     var contentDarkDefault: (() -> Boolean)? = null
+    /** The hosts whose pages are forced dark whatever the settings say, supplied by the host
+     * holding the per-site choices; a tab's own pick still wins over its host. */
+    var forcedDarkHosts: (() -> Set<String>)? = null
     /** A pending SSL decision for a tab, answered by the warning sheet's buttons. */
     val pendingSsl = ConcurrentHashMap<String, Pair<SslErrorHandler, CertificateFault>>()
     /** Whether the user chose links to open in other apps, supplied by the host that holds
@@ -402,8 +405,18 @@ class PageEngine(
      * frozen tab's page comes up as it was left; a tab that never picked follows the app's
      * general setting, as the owner asked. */
     private fun applyContentDark(webView: WebView, tab: Tab) {
-        val dark = tab.contentDark ?: contentDarkDefault?.invoke() ?: false
+        // The host's forced dark outranks the general default but not the tab's own pick, so
+        // a per-site choice holds across new tabs and relaunches without pinning every tab.
+        val forced = tab.url?.let { url -> forcedDarkHosts?.invoke()?.any { hostOfMatches(it, url) } } ?: false
+        val dark = tab.contentDark ?: if (forced) true else contentDarkDefault?.invoke() ?: false
         applyDarkening(webView, dark)
+    }
+
+    /** Whether a stored host key names the address's own host, the stores' own spelling:
+     * lowered, www dropped. */
+    private fun hostOfMatches(host: String, url: String): Boolean {
+        val actual = runCatching { java.net.URI(url).host?.lowercase()?.removePrefix("www.") }.getOrNull()
+        return actual != null && (actual == host || actual.removePrefix("m.") == host)
     }
 
     /** Asks the page for its theme-color meta and tells the listener, as Chrome's bar does:

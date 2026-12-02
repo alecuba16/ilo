@@ -488,6 +488,41 @@ internal fun DrawScope.drawInfoGlyph(tint: Color, width: Float, height: Float) {
     drawCircle(color = tint, radius = 1f * scale, center = Offset(cx, cy - 5.5f * scale), style = Fill)
 }
 
+/** The mic, for the field's voice search: a rounded capsule with its stand, as Arc's own. */
+internal fun DrawScope.drawMicGlyph(tint: Color, width: Float, height: Float) {
+    val scale = width / 20f
+    val cx = width / 2f
+    drawRoundRect(
+        color = tint,
+        topLeft = Offset(cx - 3.2f * scale, height / 2f - 8f * scale),
+        size = Size(6.4f * scale, 10f * scale),
+        cornerRadius = CornerRadius(3.2f * scale, 3.2f * scale),
+        style = Fill,
+    )
+    // The holder arcs around the capsule and the stand runs down from its foot.
+    drawArc(
+        color = tint,
+        startAngle = 200f,
+        sweepAngle = 140f,
+        useCenter = false,
+        topLeft = Offset(cx - 5.5f * scale, height / 2f - 3f * scale),
+        size = Size(11f * scale, 11f * scale),
+        style = Stroke(1.7f * scale),
+    )
+    drawLine(
+        color = tint,
+        start = Offset(cx, height / 2f + 3f * scale),
+        end = Offset(cx, height / 2f + 6f * scale),
+        strokeWidth = 1.7f * scale,
+    )
+    drawLine(
+        color = tint,
+        start = Offset(cx - 4.5f * scale, height / 2f + 6f * scale),
+        end = Offset(cx + 4.5f * scale, height / 2f + 6f * scale),
+        strokeWidth = 1.7f * scale,
+    )
+}
+
 /** The page's host, its www dropped, or the words themselves with no page. */
 internal fun hostOf(url: String?): String {
     if (url == null) return ""

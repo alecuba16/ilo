@@ -96,6 +96,8 @@ class BlockingSettings(private val blocker: EasyListBlocker, private val scope: 
 class BrowserSettings(val prefs: SharedPreferences) {
     /** The UI recomposes when this changes; the activity collects it for IloTheme. */
     val darkModeFlow = kotlinx.coroutines.flow.MutableStateFlow(darkMode)
+    /** The site list recomposes on this, so a forced-dark row flips the moment it is tapped. */
+    val forceDarkFlow = kotlinx.coroutines.flow.MutableStateFlow(forceDarkHosts())
 
     var searchEngine: SearchEngine
         get() = engineNamed(prefs.getString("searchEngine", null))
@@ -180,9 +182,9 @@ class BrowserSettings(val prefs: SharedPreferences) {
         get() {
             val stored = prefs.getString("startPage", null)
             return when (stored) {
-                "last", "page", "search", "blank" -> stored
-                // Unset or unknown starts at the panel, the owner's asked-for default.
-                else -> "panel"
+                "panel", "last", "page", "blank" -> stored
+                // Unset or unknown starts at the search home, the Arc-like default.
+                else -> "search"
             }
         }
         set(value) { prefs.edit().putString("startPage", value).apply() }
@@ -230,6 +232,17 @@ class BrowserSettings(val prefs: SharedPreferences) {
     var swipeReach: Float
         get() = prefs.getFloat("swipeReach", 0.5f).coerceIn(0.25f, 1f)
         set(value) { prefs.edit().putFloat("swipeReach", value.coerceIn(0.25f, 1f)).apply() }
+
+    /** The hosts whose pages are forced dark, kept so a relaunch holds each site's choice. */
+    fun forceDarkHosts(): Set<String> = prefs.getStringSet("forceDarkHosts", emptySet()) ?: emptySet()
+
+    /** One site's forced dark, on or off, written where [forceDarkHosts] reads. */
+    fun setForceDark(host: String, on: Boolean) {
+        val hosts = forceDarkHosts().toMutableSet()
+        if (on) hosts.add(host) else hosts.remove(host)
+        prefs.edit().putStringSet("forceDarkHosts", hosts).apply()
+        forceDarkFlow.value = hosts
+    }
 
     init { darkModeFlow.value = darkMode }
 }
@@ -581,6 +594,14 @@ class Browser(context: Context, val blocker: EasyListBlocker) : PageListener {
         engine.destroy(tab)
         loadThrown(tab.id)
         state.close(tab.id)
+    }
+
+    /** Tabs quiet for two weeks archive themselves, as Arc's do; private tabs never do, and
+     * the tab on screen stays whatever its age, as a page the user is reading is not inactive. */
+    fun autoArchiveInactive(now: Long = System.currentTimeMillis()) {
+        state.tabs.value
+            .filter { !it.isPrivate && it.id != state.selectedId.value && shouldAutoArchive(now, it.lastAccessAt) }
+            .forEach { archiveTab(it) }
     }
 
     /** A thrown tab's load word goes with it, so a closed tab's state never lingers. */
