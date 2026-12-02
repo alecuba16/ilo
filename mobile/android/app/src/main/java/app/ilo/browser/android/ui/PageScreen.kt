@@ -162,8 +162,10 @@ fun PageScreen(
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
             // Keyed by the tab, so a tab switch trades the page for the new tab's own view:
             // the AndroidView's factory runs only when it enters composition, so without the
-            // key a new tab opened over a page keeps the old one's view on screen.
-            key(tab.id) {
+            // key a new tab opened over a page keeps the old one's view on screen. The tab's
+            // dark reading rides the key too: a WebView's creating theme fixes whether its
+            // darkening can ever engage, so the toggle trades the view for a fresh one.
+            key(tab.id to tab.contentDark) {
                 // The pull follows the bar's own progress flow, so the spinner shows only a
                 // load the pull started and ends when the page has settled.
                 val progress by browser.progressFlow.collectAsState()

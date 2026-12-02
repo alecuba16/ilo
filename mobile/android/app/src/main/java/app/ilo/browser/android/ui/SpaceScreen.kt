@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -207,6 +208,9 @@ fun SpaceScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(Brush.verticalGradient(listOf(look.groundTop, look.groundBottom)))
+            // The keyboard takes its own inset off the home, so the field and its matches stay
+            // above it, as Arc's home holds its field in sight while typing.
+            .imePadding()
     ) {
         // The grid: the Space's open pages as cards, growing up from the dock, one page of the
         // pager per Space.

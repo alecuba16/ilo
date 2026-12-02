@@ -1,11 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <style name="Theme.Ilo" parent="android:Theme.Material.Light.NoActionBar">
+        <!-- Algorithmic darkening (Force dark) only engages when the app theme reads as a
+             light theme to WebView; the explicit flag leaves no doubt about the inheritance. -->
+        <item name="android:isLightTheme">true</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
         <!-- The activity sets light/dark icons at runtime from the app's own dark-mode setting,
              which Android's uiMode doesn't follow. The values-night copy keeps the page's
              color-scheme in step with the system, as the app's own setting does when it says
              system. -->
+    </style>
+
+    <!-- The page's own dark reading theme: a WebView created under it reads itself as a dark
+         app to Blink, so algorithmic darkening engages for a forced-dark tab alone, without
+         the activity or its other pages changing. -->
+    <style name="Theme.Ilo.PageDark" parent="android:Theme.Material.NoActionBar">
+        <item name="android:isLightTheme">false</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
     </style>
 </resources>

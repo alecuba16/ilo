@@ -205,11 +205,19 @@ class PageEngine(
     }
 
     private fun create(context: android.content.Context, tab: Tab): WebView {
+        // A page the tab reads dark, as Arc's forced-dark hosts, meets Blink as a dark app:
+        // algorithmic darkening only engages for a WebView whose creating theme reads dark
+        // (isLightTheme false), never under the activity's always-light theme. The wrapper
+        // carries that reading to this WebView alone; the activity and other pages stay light.
+        val dark = resolveDark(tab)
+        val viewContext = if (dark) android.view.ContextThemeWrapper(
+            context, app.ilo.browser.android.R.style.Theme_Ilo_PageDark
+        ) else context
         val webView = if (tab.isPrivate && multiProfile) {
             // setProfile must run before the WebView loads anything, so it can't touch a page first.
-            NestedScrollWebView(context).also { androidx.webkit.WebViewCompat.setProfile(it, PRIVATE_PROFILE) }
+            NestedScrollWebView(viewContext).also { androidx.webkit.WebViewCompat.setProfile(it, PRIVATE_PROFILE) }
         } else {
-            NestedScrollWebView(context)
+            NestedScrollWebView(viewContext)
         }
         webView.settings.apply {
             javaScriptEnabled = true
@@ -398,18 +406,32 @@ class PageEngine(
      * own, while this keeps a page's own dark when it has one and darkens only the rest. */
     fun setContentDark(tab: Tab, dark: Boolean) {
         state.update(tab.copy(contentDark = dark))
-        webViews[tab.id]?.let { applyDarkening(it, dark) }
+        // A WebView's creating theme fixes whether darkening can ever engage for it, so the
+        // choice can't land on a live view: it goes, and the page's keyed host builds the
+        // next one under the tab's new reading, its state riding along, as a freeze's does.
+        webViews.remove(tab.id)?.let { webView ->
+            val bundle = Bundle()
+            webView.saveState(bundle)
+            webView.stopLoading()
+            webView.destroy()
+            if (!bundle.isEmpty) state.update(state.tabs.value.firstOrNull { it.id == tab.id }
+                ?.copy(webViewStateBundle = bundle) ?: return@let)
+        }
     }
 
     /** Applies the tab's own dark choice to a WebView being made or brought back, so a
      * frozen tab's page comes up as it was left; a tab that never picked follows the app's
      * general setting, as the owner asked. */
     private fun applyContentDark(webView: WebView, tab: Tab) {
-        // The host's forced dark outranks the general default but not the tab's own pick, so
-        // a per-site choice holds across new tabs and relaunches without pinning every tab.
+        applyDarkening(webView, resolveDark(tab))
+    }
+
+    /** The tab's dark reading: the host's forced dark outranks the general default but not
+     * the tab's own pick, so a per-site choice holds across new tabs and relaunches without
+     * pinning every tab. */
+    private fun resolveDark(tab: Tab): Boolean {
         val forced = tab.url?.let { url -> forcedDarkHosts?.invoke()?.any { hostOfMatches(it, url) } } ?: false
-        val dark = tab.contentDark ?: if (forced) true else contentDarkDefault?.invoke() ?: false
-        applyDarkening(webView, dark)
+        return tab.contentDark ?: if (forced) true else contentDarkDefault?.invoke() ?: false
     }
 
     /** Whether a stored host key names the address's own host, the stores' own spelling:
